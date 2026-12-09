@@ -15,6 +15,11 @@ var HEADERS = [
   "Status",
   "Catatan Amora",
   "Tidak Eligible",
+  // Kolom di bawah ini ditambahkan untuk form landing page baru. Sengaja
+  // diletakkan SETELAH "Tidak Eligible" supaya data lama tidak bergeser.
+  "Nama",
+  "Link Social Media",
+  "Sumber Iklan",
 ];
 
 // Number of data rows to pre-format with the "Tidak Eligible" checkbox +
@@ -26,6 +31,7 @@ var RECAPTCHA_SECRET = "YOUR_RECAPTCHA_SECRET_KEY";
 var RECAPTCHA_MIN_SCORE = 0.5;
 
 var MAX_FIELD_LENGTH = 200;
+var MAX_SOURCE_LENGTH = 500;
 var MIN_FILL_TIME_MS = 3000;
 
 var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -97,7 +103,9 @@ function countEligibleRows_(sheet, lastRow) {
 
 /**
  * POST — receives form submissions as JSON and appends a row.
- * Expected payload: { namaToko, email, whatsapp, linkMarketplace }
+ * Expected payload: { nama, namaToko, whatsapp, linkMarketplace?, linkSocialMedia?, sumber? }
+ * Minimal salah satu dari linkMarketplace / linkSocialMedia wajib diisi.
+ * Email opsional (form landing page baru tidak lagi memintanya).
  * Returns: { status: 'success' } or { status: 'error', message }
  */
 function doPost(e) {
@@ -134,18 +142,24 @@ function doPost(e) {
       });
     }
 
+    var nama = (data.nama || "").toString().trim();
     var namaToko = (data.namaToko || "").toString().trim();
     var email = (data.email || "").toString().trim();
     var whatsapp = (data.whatsapp || "").toString().trim();
     var linkMarketplace = (data.linkMarketplace || "").toString().trim();
+    var linkSocialMedia = (data.linkSocialMedia || "").toString().trim();
+    var sumber = (data.sumber || "").toString().trim().slice(0, MAX_SOURCE_LENGTH);
 
-    if (!namaToko || !email || !whatsapp || !linkMarketplace) {
+    if (!nama || !namaToko || !whatsapp || (!linkMarketplace && !linkSocialMedia)) {
       return jsonResponse_({ status: "error", message: "Data tidak lengkap." });
     }
 
     if (
+      nama.length > MAX_FIELD_LENGTH ||
       namaToko.length > MAX_FIELD_LENGTH ||
-      linkMarketplace.length > MAX_FIELD_LENGTH
+      email.length > MAX_FIELD_LENGTH ||
+      linkMarketplace.length > MAX_FIELD_LENGTH ||
+      linkSocialMedia.length > MAX_FIELD_LENGTH
     ) {
       return jsonResponse_({
         status: "error",
@@ -153,7 +167,7 @@ function doPost(e) {
       });
     }
 
-    if (!EMAIL_RE.test(email)) {
+    if (email && !EMAIL_RE.test(email)) {
       return jsonResponse_({ status: "error", message: "Email tidak valid." });
     }
 
@@ -164,7 +178,10 @@ function doPost(e) {
       });
     }
 
-    if (!LINK_RE.test(linkMarketplace)) {
+    if (
+      (linkMarketplace && !LINK_RE.test(linkMarketplace)) ||
+      (linkSocialMedia && !LINK_RE.test(linkSocialMedia))
+    ) {
       return jsonResponse_({
         status: "error",
         message: "Link toko tidak valid.",
@@ -177,7 +194,7 @@ function doPost(e) {
     if (isDuplicate_(sheet, email, whatsapp)) {
       return jsonResponse_({
         status: "error",
-        message: "Email atau nomor WhatsApp ini sudah terdaftar.",
+        message: "Nomor WhatsApp ini sudah terdaftar.",
       });
     }
 
@@ -191,13 +208,16 @@ function doPost(e) {
       .getRange(targetRow, 1, 1, HEADERS.length)
       .setValues([[
         new Date(),
-        namaToko,
+        safeCell_(namaToko),
         email,
         whatsapp,
         linkMarketplace,
         "Pending Review",
         "",
         false,
+        safeCell_(nama),
+        linkSocialMedia,
+        safeCell_(sumber),
       ]]);
 
     // Re-apply checkbox validation to this exact row in case it was lost —
@@ -262,7 +282,7 @@ function isDuplicate_(sheet, email, whatsapp) {
     var existingEmail = (rows[i][2] || "").toString().toLowerCase().trim();
     var existingWhatsapp = (rows[i][3] || "").toString().replace(/\D/g, "");
     if (
-      existingEmail === normalizedEmail ||
+      (normalizedEmail && existingEmail === normalizedEmail) ||
       existingWhatsapp === normalizedWhatsapp
     ) {
       return true;
@@ -282,6 +302,14 @@ function ensureHeader_(sheet) {
   if (sheet.getLastRow() === 0) {
     sheet.appendRow(HEADERS);
     setupNotEligibleColumn_(sheet);
+    return;
+  }
+
+  // Sheet lama: isi judul kolom baru (Nama, Link Social Media, Sumber Iklan)
+  // yang belum ada, tanpa menyentuh kolom lain.
+  var current = sheet.getRange(1, 1, 1, HEADERS.length).getValues()[0];
+  for (var i = 0; i < HEADERS.length; i++) {
+    if (current[i] === "") sheet.getRange(1, i + 1).setValue(HEADERS[i]);
   }
 }
 
@@ -393,6 +421,14 @@ function setupNotEligibleColumn_(sheet) {
   });
   rules.push(rule);
   sheet.setConditionalFormatRules(rules);
+}
+
+/**
+ * Teks bebas dari pengunjung yang diawali = + - @ akan dibaca Sheets sebagai
+ * formula. Awali dengan apostrof supaya tetap tersimpan sebagai teks biasa.
+ */
+function safeCell_(value) {
+  return /^[=+\-@]/.test(value) ? "'" + value : value;
 }
 
 function jsonResponse_(obj) {

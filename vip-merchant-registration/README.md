@@ -1,8 +1,7 @@
 # VIP Merchant Registration — Deploy Guide
 
-The registration form itself is no longer a standalone page — it's merged directly into the
-`#vip-program` section of the root `index.html` (CSS in `css/amora-landing-v2.css`, JS in the
-last inline `<script>` before `</body>`). This folder now only holds the backend:
+The registration form lives in the `#daftar` section of the root `index.html` (form `#form-vip`,
+CSS in `css/style.css`, JS in the inline `<script>` before `</body>`). This folder only holds the backend:
 
 - `appscript.gs` — backend Google Apps Script yang menyimpan submission ke Google Sheets.
 
@@ -10,7 +9,7 @@ last inline `<script>` before `</body>`). This folder now only holds the backend
 
 1. Buka [sheets.google.com](https://sheets.google.com) → **Blank spreadsheet**.
 2. Beri nama, misal "VIP Merchant — Amora.id".
-3. Biarkan kosong — header kolom (`Timestamp | Nama Toko | Email | WhatsApp | Link Marketplace | Status | Catatan Amora | Tidak Eligible`) akan otomatis dibuat oleh script saat submission pertama masuk, termasuk checkbox + highlight merah di kolom "Tidak Eligible" (lihat bagian "Cara cek data masuk" di bawah).
+3. Biarkan kosong — header kolom (`Timestamp | Nama Toko | Email | WhatsApp | Link Marketplace | Status | Catatan Amora | Tidak Eligible | Nama | Link Social Media | Sumber Iklan`) akan otomatis dibuat oleh script saat submission pertama masuk, termasuk checkbox + highlight merah di kolom "Tidak Eligible" (lihat bagian "Cara cek data masuk" di bawah).
 
 ## 2. Paste dan deploy Apps Script
 
@@ -33,9 +32,11 @@ last inline `<script>` before `</body>`). This folder now only holds the backend
    var APPS_SCRIPT_URL = '...';
    ```
 3. Ganti dengan URL yang sudah di-copy dari langkah 2.8.
-4. (Opsional) Link "subscribe langsung tanpa coba gratis" sudah mengarah ke `#harga` (bagian
-   pricing di halaman yang sama) — ganti `href="#harga"` pada `#vipSubscribeLink` /
-   `#vipFullSubscribeLink` kalau tujuannya berbeda.
+4. Field yang dikirim form: `nama`, `namaToko`, `whatsapp` (format `+62…`), `linkMarketplace`,
+   `linkSocialMedia` (minimal salah satu link wajib), dan `sumber` (parameter UTM/gclid dari URL
+   iklan, otomatis). Email tidak lagi diminta; kolom Email dibiarkan kosong untuk pendaftar baru.
+   Kolom Nama, Link Social Media, dan Sumber Iklan ada **setelah** "Tidak Eligible" supaya data lama
+   tidak bergeser. Judul kolomnya otomatis ditulis ke sheet lama saat request berikutnya masuk.
 
 ## 4. Setup reCAPTCHA v3 (anti-bot)
 
