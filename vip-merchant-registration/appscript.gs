@@ -149,7 +149,9 @@ function doPost(e) {
     var linkSocialMedia = (data.linkSocialMedia || "").toString().trim();
     var sumber = (data.sumber || "").toString().trim().slice(0, MAX_SOURCE_LENGTH);
 
-    if (!nama || !namaToko || !email || !whatsapp || (!linkMarketplace && !linkSocialMedia)) {
+    // "nama" wajib di form baru, tapi sengaja tidak diwajibkan di server supaya
+    // halaman lama (yang belum mengirim nama) tetap bisa mendaftar selama transisi.
+    if (!namaToko || !email || !whatsapp || (!linkMarketplace && !linkSocialMedia)) {
       return jsonResponse_({ status: "error", message: "Data tidak lengkap." });
     }
 
@@ -227,6 +229,41 @@ function doPost(e) {
     sheet
       .getRange(targetRow, flagColIndex)
       .setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
+
+    // =========================================================================
+    // KIRIM EMAIL KONFIRMASI OTOMATIS SETELAH DATA MASUK KE SHEET
+    // (Gagal kirim email tidak membatalkan pendaftaran.)
+    // =========================================================================
+    try {
+      var subject = "Pendaftaran VIP Merchant Diterima - " + namaToko;
+      var htmlMessage = `
+        <div style="font-family: Arial, sans-serif; color: #333333; max-width: 600px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
+          <div style="background-color: #ffffff; padding: 30px 20px; text-align: center; border-bottom: 2px solid #f5f5f5;">
+            <!-- Logo dari landing page: assets/logo/amora-email.png (PNG transparan, 2x untuk layar retina). -->
+            <img src="https://landing.amora.id/assets/logo/amora-email.png" alt="Amora" width="160" height="40" style="display: block; margin: 0 auto; width: 160px; height: 40px; border: 0;">
+          </div>
+          <div style="padding: 30px; background-color: #ffffff;">
+            <h2 style="color: #111111; font-size: 20px; margin-top: 0;">Halo, ${escapeHtml_(namaToko)}!</h2>
+            <p style="font-size: 15px; line-height: 1.6;">Terima kasih telah mendaftar sebagai VIP Merchant. Data Anda telah kami terima dan saat ini berstatus <strong>Pending Review</strong>.</p>
+            <p style="font-size: 15px; line-height: 1.6;">Tim kami akan segera memvalidasi pendaftaran Anda dan menghubungi kembali untuk informasi akses selanjutnya.</p>
+            <br>
+            <p style="font-size: 15px; line-height: 1.6; margin-bottom: 5px;">Salam hangat,</p>
+            <p style="font-size: 15px; font-weight: bold; color: #111111; margin-top: 0;">Tim Amora</p>
+          </div>
+          <div style="background-color: #fafafa; padding: 20px; text-align: center; font-size: 12px; color: #888888; border-top: 1px solid #e0e0e0;">
+            &copy; 2026 Amora. All rights reserved.
+          </div>
+        </div>
+      `;
+      
+      GmailApp.sendEmail(email, subject, "", {
+        name: "VIP Merchant Team Amora",
+        htmlBody: htmlMessage 
+      });
+    } catch (emailErr) {
+      console.error("Gagal mengirim email: " + emailErr.message);
+    }
+    // =========================================================================
 
     return jsonResponse_({ status: "success" });
   } catch (err) {
@@ -428,6 +465,16 @@ function setupNotEligibleColumn_(sheet) {
  */
 function safeCell_(value) {
   return /^[=+\-@]/.test(value) ? "'" + value : value;
+}
+
+/** Escape teks dari pengunjung sebelum dimasukkan ke HTML email. */
+function escapeHtml_(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function jsonResponse_(obj) {
