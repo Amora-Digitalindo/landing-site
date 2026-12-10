@@ -32,9 +32,9 @@ CSS in `css/style.css`, JS in the inline `<script>` before `</body>`). This fold
    var APPS_SCRIPT_URL = '...';
    ```
 3. Ganti dengan URL yang sudah di-copy dari langkah 2.8.
-4. Field yang dikirim form: `nama`, `namaToko`, `whatsapp` (format `+62…`), `linkMarketplace`,
+4. Field yang dikirim form: `nama`, `namaToko`, `email`, `whatsapp` (format `+62…`), `linkMarketplace`,
    `linkSocialMedia` (minimal salah satu link wajib), dan `sumber` (parameter UTM/gclid dari URL
-   iklan, otomatis). Email tidak lagi diminta; kolom Email dibiarkan kosong untuk pendaftar baru.
+   iklan, otomatis). Semua wajib kecuali link (minimal satu) dan `sumber`.
    Kolom Nama, Link Social Media, dan Sumber Iklan ada **setelah** "Tidak Eligible" supaya data lama
    tidak bergeser. Judul kolomnya otomatis ditulis ke sheet lama saat request berikutnya masuk.
 

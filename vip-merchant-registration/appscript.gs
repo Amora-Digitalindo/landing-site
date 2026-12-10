@@ -103,9 +103,8 @@ function countEligibleRows_(sheet, lastRow) {
 
 /**
  * POST — receives form submissions as JSON and appends a row.
- * Expected payload: { nama, namaToko, whatsapp, linkMarketplace?, linkSocialMedia?, sumber? }
+ * Expected payload: { nama, namaToko, email, whatsapp, linkMarketplace?, linkSocialMedia?, sumber? }
  * Minimal salah satu dari linkMarketplace / linkSocialMedia wajib diisi.
- * Email opsional (form landing page baru tidak lagi memintanya).
  * Returns: { status: 'success' } or { status: 'error', message }
  */
 function doPost(e) {
@@ -150,7 +149,7 @@ function doPost(e) {
     var linkSocialMedia = (data.linkSocialMedia || "").toString().trim();
     var sumber = (data.sumber || "").toString().trim().slice(0, MAX_SOURCE_LENGTH);
 
-    if (!nama || !namaToko || !whatsapp || (!linkMarketplace && !linkSocialMedia)) {
+    if (!nama || !namaToko || !email || !whatsapp || (!linkMarketplace && !linkSocialMedia)) {
       return jsonResponse_({ status: "error", message: "Data tidak lengkap." });
     }
 
@@ -167,7 +166,7 @@ function doPost(e) {
       });
     }
 
-    if (email && !EMAIL_RE.test(email)) {
+    if (!EMAIL_RE.test(email)) {
       return jsonResponse_({ status: "error", message: "Email tidak valid." });
     }
 
@@ -194,7 +193,7 @@ function doPost(e) {
     if (isDuplicate_(sheet, email, whatsapp)) {
       return jsonResponse_({
         status: "error",
-        message: "Nomor WhatsApp ini sudah terdaftar.",
+        message: "Email atau nomor WhatsApp ini sudah terdaftar.",
       });
     }
 
@@ -209,7 +208,7 @@ function doPost(e) {
       .setValues([[
         new Date(),
         safeCell_(namaToko),
-        email,
+        safeCell_(email),
         whatsapp,
         linkMarketplace,
         "Pending Review",

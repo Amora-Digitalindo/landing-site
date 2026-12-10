@@ -180,6 +180,7 @@
 <form id="form-vip" class="form-card" action="#" method="post">
 <label class="field">Nama Anda<input type="text" name="nama" required maxlength="100" autocomplete="name"></label>
 <label class="field">Nama toko atau brand<input type="text" name="nama_toko" required maxlength="100" autocomplete="organization"></label>
+<label class="field">Email<input type="email" name="email" required maxlength="200" placeholder="nama@email.com" autocomplete="email" autocapitalize="off" spellcheck="false"></label>
 <label class="field">Nomor WhatsApp<input type="tel" name="whatsapp" required inputmode="tel" maxlength="20" placeholder="08xx xxxx xxxx" autocomplete="tel"></label>
 <fieldset style="border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:12px">
 <legend style="font-size:15px;font-weight:600;padding:0;margin-bottom:12px">Link toko Anda * <span style="font-weight:400;color:#5C5C54">(isi minimal salah satu)</span></legend>
@@ -312,11 +313,12 @@
   }
 
   // ── Validasi tambahan di atas validasi bawaan browser ──
-  var mp = form.link_marketplace, sm = form.link_social_media, wa = form.whatsapp;
+  var mp = form.link_marketplace, sm = form.link_social_media, wa = form.whatsapp, em = form.email;
   [mp, sm].forEach(function (el) {
     el.addEventListener('input', function () { mp.setCustomValidity(''); });
   });
   wa.addEventListener('input', function () { wa.setCustomValidity(''); });
+  em.addEventListener('input', function () { em.setCustomValidity(''); });
 
   function validateCustom() {
     if (!mp.value.trim() && !sm.value.trim()) {
@@ -325,6 +327,10 @@
     var waDigits = normalizeWhatsapp(wa.value);
     if (wa.value.trim() && (waDigits.length < 8 || waDigits.length > 13 || waDigits.charAt(0) !== '8')) {
       wa.setCustomValidity('Nomor WhatsApp tidak valid. Contoh: 0812 3456 7890');
+    }
+    // Browser menerima "nama@domain" tanpa titik; server butuh format lengkap.
+    if (em.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em.value.trim())) {
+      em.setCustomValidity('Email tidak valid. Contoh: nama@email.com');
     }
     return form.reportValidity();
   }
@@ -355,6 +361,7 @@
     var payload = {
       nama: form.nama.value.trim(),
       namaToko: namaToko,
+      email: em.value.trim(),
       whatsapp: '+62' + normalizeWhatsapp(wa.value),
       linkMarketplace: normalizeLink(mp.value),
       linkSocialMedia: normalizeLink(sm.value),
