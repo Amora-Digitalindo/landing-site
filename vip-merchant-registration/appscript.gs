@@ -6,6 +6,9 @@
  * See README.md in this folder for full step-by-step deploy instructions.
  */
 
+// Judul kolom yang dipakai script. Kolom dicari berdasarkan JUDUL di baris 1,
+// bukan posisinya, jadi urutan kolom di sheet boleh diubah. Urutan di bawah
+// hanya dipakai saat membuat sheet baru yang masih kosong.
 var HEADERS = [
   "Timestamp",
   "Nama Toko",
@@ -15,8 +18,6 @@ var HEADERS = [
   "Status",
   "Catatan Amora",
   "Tidak Eligible",
-  // Kolom di bawah ini ditambahkan untuk form landing page baru. Sengaja
-  // diletakkan SETELAH "Tidak Eligible" supaya data lama tidak bergeser.
   "Nama",
   "Link Social Media",
   "Sumber Iklan",
@@ -51,10 +52,10 @@ var SHEET_ID = "1A8sPYCjdUikygf19UNwvKfkw4_5RbFVDh7b00FOa4v0";
 function doGet(e) {
   try {
     var sheet = getSheet_();
-    ensureHeader_(sheet);
+    var cols = ensureHeader_(sheet);
 
-    var lastRow = getLastDataRow_(sheet);
-    var count = countEligibleRows_(sheet, lastRow);
+    var lastRow = getLastDataRow_(sheet, cols);
+    var count = countEligibleRows_(sheet, lastRow, cols);
 
     return jsonResponse_({ status: "success", count: count });
   } catch (err) {
@@ -63,16 +64,17 @@ function doGet(e) {
 }
 
 /**
- * Last row containing an actual submission, based on column A (Timestamp) —
+ * Last row containing an actual submission, based on the Timestamp column —
  * deliberately NOT sheet.getLastRow(), which also counts rows that only have
  * formatting/validation applied to other columns (e.g. the "Tidak Eligible"
  * checkbox range) and would otherwise inflate the slot count.
  */
-function getLastDataRow_(sheet) {
+function getLastDataRow_(sheet, cols) {
+  cols = cols || getColumns_(sheet);
   var lastRow = sheet.getLastRow();
   if (lastRow < 2) return lastRow;
 
-  var timestamps = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+  var timestamps = sheet.getRange(2, cols["Timestamp"], lastRow - 1, 1).getValues();
   for (var i = timestamps.length - 1; i >= 0; i--) {
     if (timestamps[i][0] !== "") return i + 2; // +2: 1-based + header row
   }
@@ -86,16 +88,19 @@ function getLastDataRow_(sheet) {
  * past data corruption (see repairStaleCheckboxRows) would otherwise be
  * miscounted as either present or absent depending on row gaps.
  */
-function countEligibleRows_(sheet, lastRow) {
+function countEligibleRows_(sheet, lastRow, cols) {
   if (lastRow < 2) return 0;
+  cols = cols || getColumns_(sheet);
 
-  var flagColIndex = HEADERS.indexOf("Tidak Eligible") + 1; // 1-based column number
-  var data = sheet.getRange(2, 1, lastRow - 1, flagColIndex).getValues();
+  var tsCol = cols["Timestamp"];
+  var flagCol = cols["Tidak Eligible"];
+  var width = Math.max(tsCol, flagCol);
+  var data = sheet.getRange(2, 1, lastRow - 1, width).getValues();
 
   var count = 0;
   for (var i = 0; i < data.length; i++) {
-    var hasTimestamp = data[i][0] !== "";
-    var flagged = data[i][flagColIndex - 1] === true;
+    var hasTimestamp = data[i][tsCol - 1] !== "";
+    var flagged = data[i][flagCol - 1] === true;
     if (hasTimestamp && !flagged) count++;
   }
   return count;
@@ -190,9 +195,9 @@ function doPost(e) {
     }
 
     var sheet = getSheet_();
-    ensureHeader_(sheet);
+    var cols = ensureHeader_(sheet);
 
-    if (isDuplicate_(sheet, email, whatsapp)) {
+    if (isDuplicate_(sheet, email, whatsapp, cols)) {
       return jsonResponse_({
         status: "error",
         message: "Email atau nomor WhatsApp ini sudah terdaftar.",
@@ -204,30 +209,33 @@ function doPost(e) {
     // or validation left behind after manually clearing cell content in the
     // Sheets UI (Delete key clears values but doesn't always reset Sheets'
     // internal "last used row" tracking).
-    var targetRow = getLastDataRow_(sheet) + 1;
-    sheet
-      .getRange(targetRow, 1, 1, HEADERS.length)
-      .setValues([[
-        new Date(),
-        safeCell_(namaToko),
-        safeCell_(email),
-        whatsapp,
-        linkMarketplace,
-        "Pending Review",
-        "",
-        false,
-        safeCell_(nama),
-        linkSocialMedia,
-        safeCell_(sumber),
-      ]]);
+    var targetRow = getLastDataRow_(sheet, cols) + 1;
+
+    // Tulis tiap nilai ke kolom dengan judul yang cocok. Kolom lain di baris
+    // ini (misalnya kolom tambahan buatan tim) tidak disentuh.
+    var values = {
+      "Timestamp": new Date(),
+      "Nama": safeCell_(nama),
+      "Nama Toko": safeCell_(namaToko),
+      "Email": safeCell_(email),
+      "WhatsApp": whatsapp,
+      "Link Marketplace": linkMarketplace,
+      "Link Social Media": linkSocialMedia,
+      "Status": "Pending Review",
+      "Catatan Amora": "",
+      "Sumber Iklan": safeCell_(sumber),
+      "Tidak Eligible": false,
+    };
+    Object.keys(values).forEach(function (name) {
+      sheet.getRange(targetRow, cols[name]).setValue(values[name]);
+    });
 
     // Re-apply checkbox validation to this exact row in case it was lost —
     // deleting rows in the Sheets UI can leave the row that shifts into this
     // position without the "Tidak Eligible" checkbox, rendering as plain
     // TRUE/FALSE text instead.
-    var flagColIndex = HEADERS.indexOf("Tidak Eligible") + 1;
     sheet
-      .getRange(targetRow, flagColIndex)
+      .getRange(targetRow, cols["Tidak Eligible"])
       .setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
 
     // =========================================================================
@@ -306,17 +314,20 @@ function verifyRecaptcha_(token) {
 /**
  * Checks existing rows for a matching email or WhatsApp number (normalized).
  */
-function isDuplicate_(sheet, email, whatsapp) {
-  var lastRow = getLastDataRow_(sheet);
+function isDuplicate_(sheet, email, whatsapp, cols) {
+  cols = cols || getColumns_(sheet);
+  var lastRow = getLastDataRow_(sheet, cols);
   if (lastRow < 2) return false;
 
-  var rows = sheet.getRange(2, 1, lastRow - 1, 4).getValues();
+  var emailCol = cols["Email"];
+  var waCol = cols["WhatsApp"];
+  var data = sheet.getRange(2, 1, lastRow - 1, Math.max(emailCol, waCol)).getValues();
   var normalizedEmail = email.toLowerCase().trim();
   var normalizedWhatsapp = whatsapp.replace(/\D/g, "");
 
-  for (var i = 0; i < rows.length; i++) {
-    var existingEmail = (rows[i][2] || "").toString().toLowerCase().trim();
-    var existingWhatsapp = (rows[i][3] || "").toString().replace(/\D/g, "");
+  for (var i = 0; i < data.length; i++) {
+    var existingEmail = (data[i][emailCol - 1] || "").toString().toLowerCase().trim();
+    var existingWhatsapp = (data[i][waCol - 1] || "").toString().replace(/\D/g, "");
     if (
       (normalizedEmail && existingEmail === normalizedEmail) ||
       existingWhatsapp === normalizedWhatsapp
@@ -334,19 +345,49 @@ function getSheet_() {
   return SpreadsheetApp.openById(SHEET_ID).getActiveSheet();
 }
 
+/**
+ * Pastikan baris judul ada, lalu kembalikan peta judul -> nomor kolom.
+ * Sheet kosong: tulis semua judul. Sheet berisi: judul yang belum ada
+ * ditambahkan di kolom kosong paling kanan, tanpa memindah kolom lain.
+ */
 function ensureHeader_(sheet) {
   if (sheet.getLastRow() === 0) {
     sheet.appendRow(HEADERS);
-    setupNotEligibleColumn_(sheet);
-    return;
+    var fresh = getColumns_(sheet);
+    setupNotEligibleColumn_(sheet, fresh);
+    return fresh;
   }
+  return getColumns_(sheet);
+}
 
-  // Sheet lama: isi judul kolom baru (Nama, Link Social Media, Sumber Iklan)
-  // yang belum ada, tanpa menyentuh kolom lain.
-  var current = sheet.getRange(1, 1, 1, HEADERS.length).getValues()[0];
-  for (var i = 0; i < HEADERS.length; i++) {
-    if (current[i] === "") sheet.getRange(1, i + 1).setValue(HEADERS[i]);
+/**
+ * Peta judul kolom (baris 1) -> nomor kolom 1-based, misalnya
+ * { "Timestamp": 1, "Nama": 2, ..., "Tidak Eligible": 11 }.
+ * Judul dari HEADERS yang belum ada ditambahkan di kanan.
+ */
+function getColumns_(sheet) {
+  var lastCol = Math.max(sheet.getLastColumn(), 1);
+  var header = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var cols = {};
+  var lastUsed = 0;
+  for (var i = 0; i < header.length; i++) {
+    var name = String(header[i]).trim();
+    if (name) {
+      if (!cols[name]) cols[name] = i + 1;
+      lastUsed = i + 1;
+    }
   }
+  var addedFlag = false;
+  for (var j = 0; j < HEADERS.length; j++) {
+    if (!cols[HEADERS[j]]) {
+      lastUsed++;
+      sheet.getRange(1, lastUsed).setValue(HEADERS[j]);
+      cols[HEADERS[j]] = lastUsed;
+      if (HEADERS[j] === "Tidak Eligible") addedFlag = true;
+    }
+  }
+  if (addedFlag) setupNotEligibleColumn_(sheet, cols);
+  return cols;
 }
 
 /**
@@ -358,13 +399,8 @@ function ensureHeader_(sheet) {
  */
 function setupExistingSheet() {
   var sheet = getSheet_();
-  var flagColIndex = HEADERS.indexOf("Tidak Eligible") + 1;
-
-  if (sheet.getRange(1, flagColIndex).getValue() !== "Tidak Eligible") {
-    sheet.getRange(1, flagColIndex).setValue("Tidak Eligible");
-  }
-
-  setupNotEligibleColumn_(sheet);
+  var cols = ensureHeader_(sheet);
+  setupNotEligibleColumn_(sheet, cols);
 }
 
 /**
@@ -384,8 +420,10 @@ function debugSlotCount() {
   var sheet = getSheet_();
   Logger.log("Sheet name: " + sheet.getName());
   Logger.log("sheet.getLastRow(): " + sheet.getLastRow());
-  Logger.log("getLastDataRow_: " + getLastDataRow_(sheet));
-  Logger.log("countEligibleRows_: " + countEligibleRows_(sheet, getLastDataRow_(sheet)));
+  var cols = getColumns_(sheet);
+  Logger.log("Kolom: " + JSON.stringify(cols));
+  Logger.log("getLastDataRow_: " + getLastDataRow_(sheet, cols));
+  Logger.log("countEligibleRows_: " + countEligibleRows_(sheet, getLastDataRow_(sheet, cols), cols));
 }
 
 /**
@@ -396,10 +434,11 @@ function debugSlotCount() {
  */
 function compactBlankRows() {
   var sheet = getSheet_();
-  var lastRow = getLastDataRow_(sheet);
+  var cols = getColumns_(sheet);
+  var lastRow = getLastDataRow_(sheet, cols);
   if (lastRow < 2) return;
 
-  var timestamps = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+  var timestamps = sheet.getRange(2, cols["Timestamp"], lastRow - 1, 1).getValues();
   // Delete from the bottom up so row indices above the deletion point don't shift.
   for (var i = timestamps.length - 1; i >= 0; i--) {
     if (timestamps[i][0] === "") {
@@ -410,8 +449,8 @@ function compactBlankRows() {
 
 function repairStaleCheckboxRows() {
   var sheet = getSheet_();
-  var flagColIndex = HEADERS.indexOf("Tidak Eligible") + 1;
-  var realLastRow = getLastDataRow_(sheet);
+  var cols = getColumns_(sheet);
+  var realLastRow = getLastDataRow_(sheet, cols);
   var sheetLastRow = sheet.getLastRow();
 
   if (sheetLastRow > realLastRow) {
@@ -422,7 +461,7 @@ function repairStaleCheckboxRows() {
   }
 
   // Re-apply validation-only (no stray values) to a fresh range.
-  setupNotEligibleColumn_(sheet);
+  setupNotEligibleColumn_(sheet, cols);
 }
 
 /**
@@ -435,8 +474,9 @@ function repairStaleCheckboxRows() {
  * 2+CHECKBOX_FORMAT_ROWS and corrupt getLastRow()-based row counting.
  * Validation-only leaves untouched cells genuinely blank.
  */
-function setupNotEligibleColumn_(sheet) {
-  var flagColIndex = HEADERS.indexOf("Tidak Eligible") + 1;
+function setupNotEligibleColumn_(sheet, cols) {
+  cols = cols || getColumns_(sheet);
+  var flagColIndex = cols["Tidak Eligible"];
   var range = sheet.getRange(2, flagColIndex, CHECKBOX_FORMAT_ROWS, 1);
 
   range.setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
