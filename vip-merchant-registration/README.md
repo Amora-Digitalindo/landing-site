@@ -38,6 +38,11 @@ CSS in `css/style.css`, JS in the inline `<script>` before `</body>`). This fold
    Kolom Nama, Link Social Media, dan Sumber Iklan ada **setelah** "Tidak Eligible" supaya data lama
    tidak bergeser. Judul kolomnya otomatis ditulis ke sheet lama saat request berikutnya masuk.
 
+5. Slot counter: `GET` mengembalikan jumlah total pendaftar eligible (semua batch). Halaman
+   menampilkannya per batch berisi 15 (`BATCH_SIZE`, `ACTIVE_BATCH` di script `index.html`). Saat
+   batch aktif penuh, form diganti pesan "Batch 1 sudah penuh". Untuk membuka Batch 2: ubah
+   `ACTIVE_BATCH` ke 2 dan teks "Batch 1" di halaman.
+
 ## 4. Setup reCAPTCHA v3 (anti-bot)
 
 Form ini pakai reCAPTCHA v3 invisible (tidak ada checkbox "saya bukan robot" — skor dihitung

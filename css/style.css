@@ -56,3 +56,47 @@ body{margin:0}
   /* Melebar ke ruang kosong di kanan konten: 0 di bawah ~1180px, maksimal 120px di layar lebar. */
   .hero-img{width:calc(100% + clamp(0px, (100vw - 1180px) / 2 + 16px, 120px));max-width:none;margin-left:-8px}
 }
+
+/* ── Slot counter Batch 1 (hero: latar gelap, CTA band: kartu putih) ── */
+.slot{display:flex;flex-direction:column;gap:10px}
+.slot-pill{align-self:flex-start;font-family:'Plus Jakarta Sans',sans-serif;font-size:12px;font-weight:700;letter-spacing:.12em;line-height:1.4;padding:5px 12px;border-radius:999px;background:#CD7F57;color:#0C1410}
+.slot-count{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.slot-num{font-family:'Plus Jakarta Sans',sans-serif;font-size:48px;font-weight:800;letter-spacing:-.02em;line-height:1;color:#CD7F57}
+.slot-of{font-size:28px;color:#FAF7F0}
+.slot-label{font-weight:600;font-size:17px}
+.slot-bar{height:10px;border-radius:999px;background:#2A3A30;overflow:hidden}
+.slot-fill{width:0;height:100%;background:#CD7F57;border-radius:999px;transition:width .6s ease}
+.slot-note{font-size:14px;color:#A8CA82}
+.slot.is-unknown .slot-count,.slot.is-unknown .slot-bar{display:none}
+.slot-card{width:100%;max-width:440px;background:#fff;border:1px solid #E4DFD3;border-radius:20px;padding:20px 24px;box-sizing:border-box}
+.slot-card .slot-pill{background:#0C1410;color:#FAF7F0}
+.slot-card .slot-num{font-size:40px;color:#B86C45}
+.slot-card .slot-of{font-size:24px;color:#0C1410}
+.slot-card .slot-label{color:#0C1410;font-size:17px}
+.slot-card .slot-bar{background:#E4DFD3}
+.slot-card .slot-note{color:#5C5C54}
+@media (prefers-reduced-motion:reduce){.slot-fill{transition:none}}
+
+/* ── CTA band: dua kolom (ajakan + kartu slot | tiket VIP) ── */
+.band{padding-top:clamp(56px,7vw,88px);padding-bottom:clamp(56px,7vw,88px);display:flex;flex-wrap:wrap;align-items:center;gap:clamp(40px,6vw,72px)}
+.band-copy{flex:1 1 420px;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:20px}
+.band-media{flex:1 1 380px;min-width:0;display:flex;justify-content:center;padding:12px 0;filter:drop-shadow(0 6px 0 #B5831F) drop-shadow(0 22px 22px rgba(12,20,16,.2))}
+
+/* ── Tiket VIP emas (murni CSS; takik setengah lingkaran dibuat dengan mask) ── */
+.ticket{position:relative;width:100%;max-width:520px;aspect-ratio:1.65;display:flex;border-radius:22px;background:linear-gradient(135deg,#F0CF73 0%,#DDAE45 35%,#C9952E 60%,#E8C25E 100%);color:#0C1410;transform:rotate(-3deg);font-family:'Plus Jakarta Sans',sans-serif;
+  -webkit-mask:radial-gradient(circle at 72% 0,transparent 15px,#000 15.5px) top/100% 51% no-repeat,radial-gradient(circle at 72% 100%,transparent 15px,#000 15.5px) bottom/100% 51% no-repeat;
+  mask:radial-gradient(circle at 72% 0,transparent 15px,#000 15.5px) top/100% 51% no-repeat,radial-gradient(circle at 72% 100%,transparent 15px,#000 15.5px) bottom/100% 51% no-repeat}
+.ticket-main{flex:1 1 auto;padding:clamp(18px,4.5%,30px);display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.ticket-top{display:flex;justify-content:space-between;gap:12px;font-size:clamp(10px,2.4vw,14px);font-weight:700;letter-spacing:.22em}
+.ticket-top span+span{font-weight:600;color:#3A2E12;text-align:right}
+.ticket-vip{font-size:clamp(64px,15vw,112px);font-weight:800;line-height:.9;letter-spacing:-.045em;text-shadow:0 1px 0 rgba(255,255,255,.35)}
+.ticket-merchant{font-size:clamp(22px,5vw,32px);font-weight:800;letter-spacing:-.02em;margin-top:4px}
+.ticket-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.ticket-cap{font-size:clamp(10px,2.2vw,13px);font-weight:600;letter-spacing:.16em;color:#3A2E12}
+.ticket-date{font-size:clamp(18px,4vw,24px);font-weight:800;letter-spacing:-.01em}
+.ticket-batch{font-size:clamp(12px,2.6vw,15px);font-weight:600;color:#3A2E12;text-align:right}
+.ticket-stub{position:relative;flex:0 0 28%;border-left:2px dashed rgba(58,46,18,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.ticket-stub-cap{font-size:clamp(10px,2.2vw,13px);font-weight:600;letter-spacing:.2em;color:#3A2E12}
+.ticket-stub-num{font-size:clamp(30px,7vw,48px);font-weight:800;line-height:1;letter-spacing:-.03em}
+.ticket-stub-rule{width:44%;height:1px;background:rgba(58,46,18,.5)}
+.ticket-stub-of{font-size:clamp(16px,3.4vw,22px);font-weight:800}
